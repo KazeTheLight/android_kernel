@@ -329,6 +329,10 @@ DECLARE_RESTRICTED_HOOK(android_rvh_check_preempt_wakeup_fair,
 		 int wake_flags, struct sched_entity *se, struct sched_entity *pse),
 	TP_ARGS(rq, p, preempt, nopreempt, wake_flags, se, pse), 1);
 
+DECLARE_RESTRICTED_HOOK(android_rvh_post_init_entity_util_avg,
+	TP_PROTO(struct sched_entity *se),
+	TP_ARGS(se), 1);
+
 /* macro versions of hooks are no longer required */
 
 #endif /* _TRACE_HOOK_SCHED_H */
