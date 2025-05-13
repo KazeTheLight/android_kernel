@@ -1891,7 +1891,7 @@ static int find_lowest_rq(struct task_struct *task)
 				  task, lowest_mask);
 	}
 
-	trace_android_rvh_find_lowest_rq(task, lowest_mask, ret, &cpu);
+	trace_android_rvh_find_lowest_rq(task, task, lowest_mask, ret, &cpu);
 	if (cpu >= 0)
 		return cpu;
 
