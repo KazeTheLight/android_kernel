@@ -99,6 +99,7 @@
 #include "../smpboot.h"
 #include "../locking/mutex.h"
 
+#include <trace/hooks/dtask.h>
 #include <trace/hooks/sched.h>
 #include <trace/hooks/cgroup.h>
 
@@ -1285,8 +1286,8 @@ static void __resched_curr(struct rq *rq, int tif)
 {
 	struct task_struct *curr = rq->curr;
 	struct thread_info *cti = task_thread_info(curr);
+	int cpu, need_lazy = 0;
 	bool need_ipi;
-	int cpu;
 
 	lockdep_assert_rq_held(rq);
 
@@ -1298,6 +1299,10 @@ static void __resched_curr(struct rq *rq, int tif)
 		tif = TIF_NEED_RESCHED;
 
 	if (cti->flags & ((1 << tif) | _TIF_NEED_RESCHED))
+		return;
+
+	trace_android_vh_set_tsk_need_resched_lazy(curr, rq, &need_lazy);
+	if (need_lazy)
 		return;
 
 	cpu = cpu_of(rq);
