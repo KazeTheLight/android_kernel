@@ -204,6 +204,15 @@ static int __init setup_proxy_exec_toggle(void)
 	return 0;
 }
 late_initcall(setup_proxy_exec_toggle);
+
+bool task_is_blocked(struct task_struct *p)
+{
+	if (!sched_proxy_exec())
+		return false;
+
+	return !!p->blocked_on;
+}
+EXPORT_SYMBOL_GPL(task_is_blocked);
 #else
 static int __init setup_proxy_exec(char *str)
 {
