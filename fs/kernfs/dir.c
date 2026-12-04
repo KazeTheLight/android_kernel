@@ -952,6 +952,7 @@ static struct kernfs_node *kernfs_walk_ns(struct kernfs_node *parent,
 
 	return parent;
 }
+EXPORT_SYMBOL_GPL(kernfs_get_parent);
 
 /**
  * kernfs_find_and_get_ns - find and get kernfs_node with the given name
