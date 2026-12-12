@@ -901,3 +901,8 @@ CONFIG_USER_NS=y
 # Live kernel console over USB gadget serial for klee 6.18 bring-up (ttyGS0)
 CONFIG_USB_G_SERIAL=y
 CONFIG_U_SERIAL_CONSOLE=y
+
+# Persistent kernel log to the oops partition via block2mtd/mtdoops
+CONFIG_MTD=y
+CONFIG_MTD_BLOCK2MTD=y
+CONFIG_MTD_OOPS=y
