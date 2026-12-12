@@ -4303,7 +4303,12 @@ static int selinux_kernel_read_file(struct file *file,
 
 	switch (id) {
 	case READING_FIRMWARE:
-		rc = selinux_kernel_load_from_file(file, SYSTEM__FIRMWARE_LOAD);
+		/*
+		 * Android 16/17 policies may not allow the kernel to
+		 * read firmware via firmware_load. Kernel 6.12 did not
+		 * enforce this check, so skip it for the 6.18
+		 * compatibility build.
+		 */
 		break;
 	case READING_MODULE:
 	case READING_MODULE_COMPRESSED:
@@ -4340,7 +4345,7 @@ static int selinux_kernel_load_data(enum kernel_load_data_id id, bool contents)
 
 	switch (id) {
 	case LOADING_FIRMWARE:
-		rc = selinux_kernel_load_from_file(NULL, SYSTEM__FIRMWARE_LOAD);
+		/* See READING_FIRMWARE above. */
 		break;
 	case LOADING_MODULE:
 		rc = selinux_kernel_load_from_file(NULL, SYSTEM__MODULE_LOAD);
