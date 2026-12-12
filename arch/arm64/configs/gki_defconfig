@@ -897,3 +897,7 @@ CONFIG_DEVTMPFS=y
 CONFIG_BINFMT_SCRIPT=y
 CONFIG_BINFMT_ELF=y
 CONFIG_USER_NS=y
+
+# Live kernel console over USB gadget serial for klee 6.18 bring-up (ttyGS0)
+CONFIG_USB_G_SERIAL=y
+CONFIG_U_SERIAL_CONSOLE=y
