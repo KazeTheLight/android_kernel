@@ -1287,6 +1287,7 @@ impl Thread {
                 transaction.debug_id
             );
 
+            transaction.restore_vendor(&thread);
             let reply = Err(BR_DEAD_REPLY);
             if !transaction
                 .from
@@ -1538,6 +1539,8 @@ impl Thread {
                 return Err(err.into());
             }
         };
+        // Restore even on an invalid caller stack or failure to build a reply.
+        orig.restore_vendor(self);
         if !orig.from.is_current_transaction(&orig) {
             binder_debug!(
                 UserError,
