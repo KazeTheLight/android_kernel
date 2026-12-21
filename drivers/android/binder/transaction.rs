@@ -349,6 +349,8 @@ pub(crate) struct Transaction {
     sender_euid: Kuid,
     txn_security_ctx_off: Option<usize>,
     start_time: Instant<Monotonic>,
+    // Kept separate from the synchronous priority stack and userspace flags.
+    oneway_cookie: u32,
     vendor_state: Atomic<u32>,
     set_priority_called: AtomicFlag,
     priority: BinderPriority,
@@ -378,12 +380,14 @@ impl Transaction {
             allow_fds,
             txn_security_ctx_off.as_mut(),
         )?;
+        let mut oneway_cookie = 0;
         if info.is_oneway() {
             if from_parent.is_some() {
                 pr_warn_ratelimited!("Oneway transaction should not be in a transaction stack.\n");
                 return Err(EINVAL.into());
             }
             alloc.set_info_oneway_node(node_ref.node.clone());
+            oneway_cookie = crate::trace::oneway_send(&from.task, &to.task);
         }
         if info.flags.contains(TransactionFlag::ClearBuf) {
             alloc.set_info_clear_on_drop();
@@ -404,6 +408,7 @@ impl Transaction {
         Ok(DTRWrap::arc_pin_init(pin_init!(Transaction {
             debug_id: info.debug_id,
             target_node: Some(target_node),
+            oneway_cookie,
             from_parent,
             sender_euid: Kuid::current_euid(),
             from: from.clone(),
@@ -441,6 +446,7 @@ impl Transaction {
         Ok(DTRWrap::arc_pin_init(pin_init!(Transaction {
             debug_id: info.debug_id,
             target_node: None,
+            oneway_cookie: 0,
             from_parent: None,
             sender_euid: Kuid::current_euid(),
             from: from.clone(),
@@ -773,6 +779,10 @@ impl DeliverToRead for Transaction {
         self.drop_outstanding_txn();
 
         crate::trace::trace_transaction_received(&self);
+        if self.oneway_cookie != 0 {
+            // The request is delivered and the destination thread is now known.
+            thread.oneway_received(&self.to.task, self.oneway_cookie);
+        }
 
         // When this is not a reply and not a oneway transaction, update `current_transaction`. If
         // it's a reply, `current_transaction` has already been updated appropriately.
