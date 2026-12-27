@@ -3,7 +3,7 @@ name: Build K-One-Kernel
 on:
   push:
     branches:
-      - opt/klee-6.6
+      - opt/klee-6.6-thinlto
   workflow_dispatch:
 
 jobs:
@@ -36,11 +36,12 @@ jobs:
       run: |
         rel="$(cat out/include/config/kernel.release)"
         echo "kernel.release: $rel"
-        case "$rel" in 6.6.165-K-One-Kernel*) ;; *) exit 1 ;; esac
-        strings out/arch/arm64/boot/Image | grep -m1 -F "Linux version 6.6.165-K-One-Kernel"
-        grep -E 'CONFIG_(UBSAN_TRAP|CFI_CLANG|LTO_NONE|PAHOLE_VERSION|DEBUG_INFO_BTF_MODULES)[= ]' out/.config
+        case "$rel" in 6.6.166-K-One-Kernel*) ;; *) exit 1 ;; esac
+        strings out/arch/arm64/boot/Image | grep -m1 -F "Linux version 6.6.166-K-One-Kernel"
+        grep -E 'CONFIG_(UBSAN_TRAP|CFI_CLANG|LTO_NONE|LTO_CLANG_THIN|PAHOLE_VERSION|DEBUG_INFO_BTF_MODULES)[= ]' out/.config
         grep -qx '# CONFIG_UBSAN_TRAP is not set' out/.config
         grep -qx 'CONFIG_DEBUG_INFO_BTF_MODULES=y' out/.config
+        grep -qx 'CONFIG_LTO_CLANG_THIN=y' out/.config
         grep -q '__ubsan_handle_out_of_bounds' out/Module.symvers
         cp out/Module.symvers out/.config "$ARTIFACT/"
         mv "$ARTIFACT/.config" "$ARTIFACT/kernel.config"
@@ -48,5 +49,5 @@ jobs:
     - name: Upload artifact
       uses: actions/upload-artifact@v4
       with:
-        name: K-One-Kernel-${{ env.DATE }}
+        name: K-One-Kernel-ThinLTO-${{ env.DATE }}
         path: ${{ env.ARTIFACT }}/*
