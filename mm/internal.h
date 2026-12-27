@@ -268,8 +268,10 @@ static inline int mmap_file(struct file *file, struct vm_area_struct *vma)
 	 * invoke any further hooks on it, in the latter case the hook actually
 	 * wanted no further hooks to be invoked, so fix both by setting dummy
 	 * VMA ops.
+	 *
+	 * ANDROID: private ashmem mappings really are anonymous. Leave them so.
 	 */
-	if (unlikely(err || !vma->vm_ops))
+	if (unlikely(err || (!vma->vm_ops && !is_ashmem)))
 		vma->vm_ops = &vma_dummy_vm_ops;
 	if (unlikely(err))
 		return err;
