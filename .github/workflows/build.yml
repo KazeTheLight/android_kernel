@@ -28,7 +28,7 @@ jobs:
 
     - name: Building
       run: |
-        sudo apt-get update -y && sudo apt-get install -y device-tree-compiler
+        sudo apt-get update -y && sudo apt-get install -y device-tree-compiler dwarves
         mkdir -p "${{ env.ARTIFACT }}"
         chmod +x compile.sh && ./compile.sh auto "${{ env.DATE }}" "${{ env.ARTIFACT }}"
 
@@ -38,7 +38,12 @@ jobs:
         echo "kernel.release: $rel"
         case "$rel" in 6.6.165-K-One-Kernel*) ;; *) exit 1 ;; esac
         strings out/arch/arm64/boot/Image | grep -m1 -F "Linux version 6.6.165-K-One-Kernel"
-        grep -E '^CONFIG_(UBSAN_TRAP|CFI_CLANG|LTO_NONE|LOCALVERSION)=' out/.config
+        grep -E 'CONFIG_(UBSAN_TRAP|CFI_CLANG|LTO_NONE|PAHOLE_VERSION|DEBUG_INFO_BTF_MODULES)[= ]' out/.config
+        grep -qx '# CONFIG_UBSAN_TRAP is not set' out/.config
+        grep -qx 'CONFIG_DEBUG_INFO_BTF_MODULES=y' out/.config
+        grep -q '__ubsan_handle_out_of_bounds' out/Module.symvers
+        cp out/Module.symvers out/.config "$ARTIFACT/"
+        mv "$ARTIFACT/.config" "$ARTIFACT/kernel.config"
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4
