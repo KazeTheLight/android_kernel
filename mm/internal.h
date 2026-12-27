@@ -23,6 +23,15 @@
 /* Internal core VMA manipulation functions. */
 #include "vma.h"
 
+#ifdef CONFIG_ASHMEM
+bool is_ashmem_file(struct file *file);
+#else
+static inline bool is_ashmem_file(struct file *file)
+{
+	return false;
+}
+#endif
+
 struct folio_batch;
 
 int __copy_remote_mm_str(struct mm_struct *mm, unsigned long addr,
@@ -245,7 +254,8 @@ static inline int mmap_file(struct file *file, struct vm_area_struct *vma)
 {
 	const unsigned long orig_start = vma->vm_start;
 	const unsigned long orig_end = vma->vm_end;
-	const vma_flags_t orig_flags = vma->flags;
+	const bool is_ashmem = is_ashmem_file(file);
+	vma_flags_t orig_flags = vma->flags;
 	int err;
 
 	err = vfs_mmap(file, vma);
@@ -263,6 +273,13 @@ static inline int mmap_file(struct file *file, struct vm_area_struct *vma)
 		vma->vm_ops = &vma_dummy_vm_ops;
 	if (unlikely(err))
 		return err;
+
+	/*
+	 * ANDROID: ashmem regions are mm-managed, but ASHMEM_SET_PROT_MASK may
+	 * revoke write access to them. Allow ashmem to clear VMA_MAYWRITE_BIT.
+	 */
+	if (is_ashmem && !vma_test(vma, VMA_MAYWRITE_BIT))
+		vma_flags_clear(&orig_flags, VMA_MAYWRITE_BIT);
 
 	err = mmap_hook_validate(orig_start, orig_end, &orig_flags, vma);
 	if (unlikely(err)) {
