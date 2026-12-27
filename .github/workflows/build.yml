@@ -28,7 +28,7 @@ jobs:
 
     - name: Building
       run: |
-        sudo apt-get update -y && sudo apt-get install -y device-tree-compiler dwarves
+        sudo apt-get update -y && sudo apt-get install -y device-tree-compiler dwarves libelf-dev zlib1g-dev
         mkdir -p "${{ env.ARTIFACT }}"
         chmod +x compile.sh && ./compile.sh auto "${{ env.DATE }}" "${{ env.ARTIFACT }}"
 
