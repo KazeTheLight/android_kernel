@@ -2797,8 +2797,6 @@ struct rq *__migrate_task(struct rq *rq, struct rq_flags *rf,
 }
 EXPORT_SYMBOL_GPL(__migrate_task);
 
-static int __select_fallback_rq(int cpu, struct task_struct *p);
-
 /*
  * migration_cpu_stop - this will be executed by a high-prio stopper thread
  * and performs thread migration by bumping thread off CPU then
@@ -3756,7 +3754,7 @@ EXPORT_SYMBOL_GPL(kick_process);
  * select_task_rq() below may allow selection of !active CPUs in order
  * to satisfy the above rules.
  */
-static int __select_fallback_rq(int cpu, struct task_struct *p)
+int __select_fallback_rq(int cpu, struct task_struct *p)
 {
 	int nid = cpu_to_node(cpu);
 	const struct cpumask *nodemask = NULL;
@@ -3824,6 +3822,7 @@ out:
 
 	return dest_cpu;
 }
+EXPORT_SYMBOL_GPL(__select_fallback_rq);
 
 int select_fallback_rq(int cpu, struct task_struct *p)
 {
