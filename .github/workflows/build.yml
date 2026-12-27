@@ -1,9 +1,9 @@
-name: Build and publish Kernel
+name: Build K-One-Kernel
 
 on:
   push:
     branches:
-      - bsp-klee-w-oss
+      - opt/klee-6.6
   workflow_dispatch:
 
 jobs:
@@ -32,56 +32,16 @@ jobs:
         mkdir -p "${{ env.ARTIFACT }}"
         chmod +x compile.sh && ./compile.sh auto "${{ env.DATE }}" "${{ env.ARTIFACT }}"
 
+    - name: Verify kernel version
+      run: |
+        rel="$(cat out/include/config/kernel.release)"
+        echo "kernel.release: $rel"
+        case "$rel" in 6.6.165-K-One-Kernel*) ;; *) exit 1 ;; esac
+        strings out/arch/arm64/boot/Image | grep -m1 -F "Linux version 6.6.165-K-One-Kernel"
+        grep -E '^CONFIG_(UBSAN_TRAP|CFI_CLANG|LTO_NONE|LOCALVERSION)=' out/.config
+
     - name: Upload artifact
       uses: actions/upload-artifact@v4
       with:
-        name: rethinking-kernel-${{ env.DATE }}
+        name: K-One-Kernel-${{ env.DATE }}
         path: ${{ env.ARTIFACT }}/*
-
-  release:
-    needs: [build]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-
-    - name: Setup git authentication
-      run: |
-        git config user.name "github-actions[bot]"
-        git config user.email "github-actions[bot]@users.noreply.github.com"
-        git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/xiaomi-klee-devs/android_kernel
-
-    - name: Set DATE and TAG
-      run: |
-        echo "DATE=${{ needs.build.outputs.DATE }}" >> $GITHUB_ENV
-        echo "TAG=${{ needs.build.outputs.DATE }}" >> $GITHUB_ENV
-
-    - name: Download all artifacts
-      uses: actions/download-artifact@v4
-      with:
-        name: rethinking-kernel-${{ env.DATE }}
-        path: artifact
-
-    - name: Create Git tag
-      run: |
-        git tag -a "$TAG" -m "Kernel build $TAG"
-        git push origin "$TAG"
-
-    - name: Upload artifacts to release
-      uses: softprops/action-gh-release@v1
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        tag_name: ${{ env.TAG }}
-        files: artifact/*
-        body: |
-          Device Target: Generic Kernel Image 6.6.163
-          Kernel Source: https://github.com/xiaomi-klee-devs/android_kernel.git
-          Kernel Version: 6.6.163
-          Variant: Auto (NoKSU + KSU if CONFIG_KSU detected)
-          Clang: AOSP Clang

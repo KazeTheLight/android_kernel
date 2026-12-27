@@ -16,7 +16,7 @@ readonly ZIMAGE_DIR="${OUT_DIR}/arch/arm64/boot"
 readonly ANYKERNEL_SRC_DIR="${KERNEL_DIR}/anykernel"
 readonly JOBS="$(nproc --all)"
 
-ZIP_PREFIX="rethinking-GKI"
+ZIP_PREFIX="K-One-Kernel"
 BUILD_START="$(date +%s)"
 TEMP_ANY_KERNEL_DIR=""
 
@@ -118,6 +118,7 @@ BUILD_VARIANT() {
     cp -r "${ANYKERNEL_SRC_DIR}/." "${TEMP_ANY_KERNEL_DIR}/"
 
     cp -v "${kernel_image}" "${TEMP_ANY_KERNEL_DIR}/"
+    sed -i "s#^kernel.string=.*#kernel.string=$(cat "${OUT_DIR}/include/config/kernel.release")#" "${TEMP_ANY_KERNEL_DIR}/anykernel.sh"
 
     local zip_name="${ZIP_PREFIX}-${zip_tag}-${time}.zip"
     INFO "Creating zip package: ${zip_name}..."
