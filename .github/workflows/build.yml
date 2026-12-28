@@ -3,7 +3,7 @@ name: Build K-One-Kernel
 on:
   push:
     branches:
-      - opt/klee-6.6-thinlto
+      - bsp-klee-w-oss
   workflow_dispatch:
 
 jobs:
