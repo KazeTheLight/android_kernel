@@ -11630,6 +11630,9 @@ static int ufshcd_wl_probe(struct scsi_device *sdev)
 
 	if (!is_device_wlun(sdev))
 		return -ENODEV;
+	/* A vendor module can bring its own UFS core, with its own struct ufs_hba. */
+	if (sdev->host->hostt != &ufshcd_driver_template)
+		return -ENODEV;
 
 	blk_pm_runtime_init(sdev->request_queue, dev);
 	pm_runtime_set_autosuspend_delay(dev, 0);
