@@ -21,6 +21,13 @@ KBUILD_CFLAGS += $(CONFIG_CC_OPT_WNO_ADDRESS_OF_PACKED_MEMBER)
 KBUILD_CFLAGS += -Wmissing-declarations
 KBUILD_CFLAGS += -Wmissing-prototypes
 
+# Vendor drivers predate these warnings and are built with -Werror.
+ifdef KBUILD_EXTMOD
+KBUILD_CPPFLAGS += -DKBUILD_VENDOR_COMPAT
+KBUILD_CFLAGS += -Wno-missing-declarations
+KBUILD_CFLAGS += -Wno-missing-prototypes
+endif
+
 ifneq ($(CONFIG_FRAME_WARN),0)
 KBUILD_CFLAGS += -Wframe-larger-than=$(CONFIG_FRAME_WARN)
 endif
