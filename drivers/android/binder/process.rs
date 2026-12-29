@@ -1077,16 +1077,14 @@ impl Process {
             ..ReserveNewArgs::default()
         };
 
-        let (new_alloc, addr, remaining) = loop {
+        let (new_alloc, addr) = loop {
             let mut inner = self.inner.lock();
             let mapping = inner
                 .mapping
                 .as_mut()
                 .ok_or_else(|| BinderError::new_dead())?;
             let alloc_request = match mapping.alloc.reserve_new(reserve_new_args)? {
-                ReserveNew::Success(new_alloc) => {
-                    break (new_alloc, mapping.address, mapping.alloc.free_oneway_space());
-                }
+                ReserveNew::Success(new_alloc) => break (new_alloc, mapping.address),
                 ReserveNew::NeedAlloc(request) => request,
             };
             drop(inner);
@@ -1094,9 +1092,6 @@ impl Process {
             reserve_new_args = alloc_request.make_alloc()?;
         };
 
-        if info.is_oneway() && !info.is_reply {
-            crate::trace::vendor_alloc(&self.task, size, remaining);
-        }
         info.oneway_spam_suspect = new_alloc.oneway_spam_detected;
         let res = Allocation::new(
             self.clone(),
@@ -1888,42 +1883,4 @@ impl Drop for WithNodes<'_> {
 pub(crate) enum GetWorkOrRegister<'a> {
     Work(DLArc<dyn DeliverToRead>),
     Register(Registration<'a>),
-}
-
-// Invoked from a sleepable context by the pending-work query. Never pass
-// Rust collections or hold process, thread or context locks across a hook.
-#[no_mangle]
-extern "C" fn rust_binder_scan_pending(uid: u32, sync_only: bool) -> i32 {
-    match scan_pending(uid, sync_only) {
-        Ok(()) => 0,
-        Err(err) => err.to_errno(),
-    }
-}
-
-fn scan_pending(uid: u32, sync_only: bool) -> Result {
-    for ctx in crate::context::get_all_contexts()? {
-        for proc in ctx.get_all_procs()? {
-            if proc.task.uid().into_raw().val != uid {
-                continue;
-            }
-            let (stack, local, queued) = {
-                let inner = proc.inner.lock();
-                let mut stack = false;
-                let mut local = false;
-                for thread in inner.threads.values() {
-                    let (incoming, work) = thread.vendor_pending();
-                    stack |= incoming;
-                    local |= work;
-                    if stack {
-                        break;
-                    }
-                }
-                (stack, local, !inner.work.is_empty())
-            };
-            if stack || (!sync_only && (local || queued)) {
-                crate::trace::vendor_pending(&proc.task, sync_only, stack, local);
-            }
-        }
-    }
-    Ok(())
 }

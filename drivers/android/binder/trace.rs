@@ -19,34 +19,6 @@ declare_trace! {
     unsafe fn binder_write_done(ret: c_int);
     unsafe fn android_vh_rust_binder_set_priority(tr: rust_binder_transaction, t: *mut task_struct);
     unsafe fn android_vh_rust_binder_restore_priority(task: *mut task_struct);
-    unsafe fn android_vh_rust_binder_inherit_priority(
-        from: *mut task_struct,
-        to: *mut task_struct,
-        state: *mut u32,
-    );
-    unsafe fn android_vh_rust_binder_release_priority(task: *mut task_struct, state: u32);
-    unsafe fn android_vh_rust_binder_trans(
-        from: *mut task_struct,
-        to: *mut task_struct,
-        oneway: bool,
-        code: u32,
-        buffer: *const kernel::ffi::c_void,
-        size: usize,
-    );
-    unsafe fn android_vh_rust_binder_reply(from: *mut task_struct, to: *mut task_struct, code: u32);
-    unsafe fn android_vh_rust_binder_alloc(to: *mut task_struct, size: usize, remaining: usize);
-    unsafe fn android_vh_rust_binder_pending(
-        to: *mut task_struct,
-        sync_only: bool,
-        stack: bool,
-        local_work: bool,
-    );
-    unsafe fn android_vh_rust_binder_oneway(
-        sender: *mut task_struct,
-        leader: *mut task_struct,
-        receiver: *mut task_struct,
-        cookie: *mut u32,
-    );
     unsafe fn binder_wait_for_work(proc_work: bool, transaction_stack: bool, thread_todo: bool);
     unsafe fn binder_transaction(reply: bool, t: rust_binder_transaction, thread: *mut task_struct);
     unsafe fn binder_transaction_received(t: rust_binder_transaction);
@@ -183,78 +155,4 @@ pub(crate) fn trace_transaction_failed_buffer_release(debug_id: usize) {
 pub(crate) fn trace_transaction_update_buffer_release(debug_id: usize) {
     // SAFETY: This function is always safe to call.
     unsafe { binder_transaction_update_buffer_release(debug_id as c_int) }
-}
-
-pub(crate) fn vendor_set(from: &Task, to: &Task) -> u32 {
-    let mut state = 0;
-    // SAFETY: Both tasks and the stack-local state live through the synchronous callback.
-    unsafe { android_vh_rust_binder_inherit_priority(from.as_ptr(), to.as_ptr(), &mut state) };
-    state
-}
-
-pub(crate) fn vendor_restore(to: &Task, state: u32) {
-    // SAFETY: The receiving thread holds the task even on remote release.
-    unsafe { android_vh_rust_binder_release_priority(to.as_ptr(), state) }
-}
-
-pub(crate) fn vendor_message(from: &Task, to: &Task, info: &crate::transaction::TransactionInfo) {
-    // SAFETY: Tasks are borrowed for the call. The buffer is a userspace address
-    // in the calling process and must only be accessed via uaccess.
-    unsafe {
-        if info.is_reply {
-            android_vh_rust_binder_reply(from.as_ptr(), to.as_ptr(), info.code);
-        } else {
-            android_vh_rust_binder_trans(
-                from.as_ptr(),
-                to.as_ptr(),
-                info.is_oneway(),
-                info.code,
-                info.data_ptr.as_const_ptr(),
-                info.data_size,
-            );
-        }
-    }
-}
-
-pub(crate) fn vendor_alloc(to: &Task, size: usize, remaining: usize) {
-    // SAFETY: The target process holds the group leader throughout the call.
-    unsafe { android_vh_rust_binder_alloc(to.as_ptr(), size, remaining) }
-}
-
-pub(crate) fn vendor_pending(to: &Task, sync: bool, stack: bool, local: bool) {
-    // SAFETY: The process snapshot holds the task reference.
-    unsafe { android_vh_rust_binder_pending(to.as_ptr(), sync, stack, local) }
-}
-
-pub(crate) fn oneway_send(sender: &Task, leader: &Task) -> u32 {
-    let mut cookie = 0;
-    // SAFETY: The tasks and cookie live through the hook. No receiver is selected yet.
-    unsafe {
-        android_vh_rust_binder_oneway(
-            sender.as_ptr(),
-            leader.as_ptr(),
-            ptr::null_mut(),
-            &mut cookie,
-        )
-    };
-    cookie
-}
-
-pub(crate) fn oneway_receive(leader: &Task, receiver: &Task, mut cookie: u32) {
-    // SAFETY: The process and thread own the task references. The cookie is borrowed.
-    unsafe {
-        android_vh_rust_binder_oneway(
-            ptr::null_mut(),
-            leader.as_ptr(),
-            receiver.as_ptr(),
-            &mut cookie,
-        )
-    }
-}
-
-pub(crate) fn oneway_end(receiver: &Task) {
-    // SAFETY: The thread holds the task even on remote release. Only the receiver is set.
-    unsafe {
-        android_vh_rust_binder_oneway(ptr::null_mut(), ptr::null_mut(), receiver.as_ptr(), &mut 0)
-    }
 }

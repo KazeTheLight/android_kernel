@@ -547,15 +547,6 @@ impl Thread {
         self.inner.lock().current_transaction = Some(transaction);
     }
 
-    pub(crate) fn vendor_pending(&self) -> (bool, bool) {
-        let inner = self.inner.lock();
-        let incoming = inner
-            .current_transaction
-            .as_ref()
-            .is_some_and(|t| !core::ptr::eq(self, t.from.as_ref()));
-        (incoming, !inner.work_list.is_empty())
-    }
-
     pub(crate) fn has_current_transaction(&self) -> bool {
         self.inner.lock().current_transaction.is_some()
     }
@@ -1146,7 +1137,6 @@ impl Thread {
         allow_fds: bool,
         txn_security_ctx_offset: Option<&mut usize>,
     ) -> BinderResult<NewAllocation> {
-        crate::trace::vendor_message(&self.process.task, &to_process.task, info);
         let mut secctx = if let Some(offset) = txn_security_ctx_offset {
             let secid = self.process.cred.get_secid();
             let ctx = match security::SecurityCtx::from_secid(secid) {
@@ -1297,7 +1287,6 @@ impl Thread {
                 transaction.debug_id
             );
 
-            transaction.restore_vendor(&thread);
             let reply = Err(BR_DEAD_REPLY);
             if !transaction
                 .from
@@ -1549,8 +1538,6 @@ impl Thread {
                 return Err(err.into());
             }
         };
-        // Restore even on an invalid caller stack or failure to build a reply.
-        orig.restore_vendor(self);
         if !orig.from.is_current_transaction(&orig) {
             binder_debug!(
                 UserError,
@@ -1728,9 +1715,6 @@ impl Thread {
             )
         };
 
-        if use_proc_queue {
-            crate::trace::oneway_end(&self.task);
-        }
         crate::trace::trace_wait_for_work(use_proc_queue, has_transaction, thread_todo);
 
         let getter = if use_proc_queue {
@@ -1854,17 +1838,8 @@ impl Thread {
         }
     }
 
-    pub(crate) fn oneway_received(&self, leader: &Task, cookie: u32) {
-        crate::trace::oneway_receive(leader, &self.task, cookie);
-        // A concurrent release may have cleaned up before the delivery callback.
-        if self.inner.lock().is_dead {
-            crate::trace::oneway_end(&self.task);
-        }
-    }
-
     pub(crate) fn release(self: &Arc<Self>) {
         self.inner.lock().is_dead = true;
-        crate::trace::oneway_end(&self.task);
 
         self.unwind_transaction_stack();
 
