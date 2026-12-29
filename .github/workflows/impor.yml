@@ -1,0 +1,23 @@
+name: Import Linux 7.4
+on:
+  push:
+    branches: [ci/import-7.4]
+permissions:
+  contents: write
+jobs:
+  impor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Fetch and push
+        env:
+          T: ${{ github.token }}
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          git init -q --bare k && cd k
+          U=https://github.com/$GITHUB_REPOSITORY
+          git fetch -q $U refs/heads/experimental-7.3:refs/heads/lama
+          git fetch -q https://github.com/ramabondanp/android_kernel_common-7.3 refs/heads/x6871-android-mainline:refs/heads/baru
+          C=55336ee3ff9460cd5b55f798a8f35a4f076d02d4; git merge-base --is-ancestor $C baru
+          git rev-list --count lama..$C; git show $C:Makefile | sed -n 2,4p
+          git push "https://x-access-token:$T@github.com/$GITHUB_REPOSITORY" $C:refs/heads/experimental-7.4
