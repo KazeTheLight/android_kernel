@@ -42,6 +42,8 @@ CC_FLAGS_NO_FPU	:= -mgeneral-regs-only
 
 KBUILD_CFLAGS	+= $(CC_FLAGS_NO_FPU) \
 		   $(compat_vdso) $(cc_has_k_constraint)
+# All CPUs of MT6899 are Cortex-A725. Only tune for it: -mcpu would also allow SVE in the NEON code.
+KBUILD_CFLAGS	+= $(call cc-option,-mtune=cortex-a725)
 KBUILD_CFLAGS	+= $(call cc-disable-warning, psabi)
 KBUILD_AFLAGS	+= $(compat_vdso)
 
